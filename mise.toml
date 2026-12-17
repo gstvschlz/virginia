@@ -1,0 +1,9 @@
+[tools]
+node = "24"
+python = "3.13"
+
+[tasks.check]
+run = "node check.mjs"
+
+[tasks.serve]
+run = "python -m http.server 8123 --bind 127.0.0.1"
