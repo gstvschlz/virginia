@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A hora do seu país e a de onde você está, prontinhas para copiar, amiga.">
+<title>alô virginia</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-36 -36 72 72'><g fill='%23ff4f97' stroke='%235c1236' stroke-width='4'><path d='M0 0C-8-16-30-20-32-8C-34 4-30 16-22 14C-12 12-4 6 0 0C8-16 30-20 32-8C34 4 30 16 22 14C12 12 4 6 0 0Z'/><circle r='8'/></g></svg>">
+<style>
+  /* O Windows não tem bandeiras na fonte de emojis. Só ele baixa esta. */
+  @font-face { font-family: Flags; src: url(flags.woff2) format('woff2'); unicode-range: U+1F1E6-1F1FF; font-display: swap; }
+  @font-face { font-family: Fredoka; src: url(fredoka.woff2) format('woff2'); font-weight: 300 700; font-display: swap; }
+  .windows output { font-family: Flags, Fredoka, system-ui, sans-serif; }
+  :root {
+    color-scheme: light;
+    --bg: #fff; --soft: #ffeaf2; --fg: #5c1236; --muted: #93365f; --line: #d9659a; --accent: #d4226f; --deep: #a3144f; --on-accent: #fff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1rem; min-height: 100vh; color: var(--fg); font: 1.0625rem/1.5 Fredoka, system-ui, sans-serif;
+    /* xadrez vichy */
+    background: linear-gradient(90deg, #ff8fb859 50%, #0000 50%) 0 0 / 3rem 3rem, linear-gradient(#ff8fb859 50%, #0000 50%) 0 0 / 3rem 3rem, #ffe9f1;
+  }
+  main { position: relative; max-width: 26rem; margin: 0 auto; padding: 1.5rem 1.25rem; border: 3px solid var(--line); border-radius: 2rem; background: var(--bg); }
+  header { text-align: center; }
+  nav a { display: inline-block; padding: .5rem .875rem; border-radius: 2rem; color: var(--muted); font-size: .875rem; }
+  nav a[aria-current] { background: var(--soft); color: var(--deep); font-weight: 600; text-decoration: none; }
+  header p { margin: 0 0 .5rem; }
+  h1 { margin: 0; color: var(--accent); font-size: 2.5rem; font-weight: 700; line-height: 1.2; }
+  output { display: block; width: fit-content; margin: 1rem auto 1.5rem; padding: .5rem 1.25rem; border-radius: 1.5rem; background: var(--soft); white-space: pre-line; font-size: clamp(2.75rem, 15vw, 4rem); font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  button, input { width: 100%; min-height: 3rem; border-radius: 2rem; font: inherit; }
+  button { border: 0; background: var(--accent); box-shadow: 0 4px 0 var(--deep); color: var(--on-accent); font-size: 1.25rem; font-weight: 600; cursor: pointer; }
+  button:active { box-shadow: none; transform: translateY(4px); }
+  input { padding: 0 1.125rem; border: 2px solid var(--line); background: var(--bg); color: var(--fg); }
+  .combo { position: relative; }
+  ul { position: absolute; z-index: 1; inset: calc(100% + .25rem) 0 auto; max-height: 15rem; margin: 0; padding: .375rem; overflow-y: auto; list-style: none; border: 2px solid var(--line); border-radius: 1.25rem; background: var(--bg); }
+  li { padding: .5rem .75rem; border-radius: .875rem; cursor: pointer; }
+  li[aria-selected=true] { background: var(--accent); color: var(--on-accent); }
+  li[aria-disabled] { color: var(--muted); cursor: default; }
+  label { display: block; margin: 1rem 0 .375rem 1.125rem; font-weight: 600; }
+  p { min-height: 1.5rem; margin: .625rem 0 0; color: var(--muted); font-size: .875rem; text-align: center; }
+  :focus-visible { outline: 3px solid var(--deep); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>alô virginia</h1>
+    <p data-t="tagline">Diva não se atrasa, faz entrada ✨</p>
+    <nav>
+      <a href="?lang=pt-BR" lang="pt-BR" aria-label="Português">PT</a>
+      <a href="?lang=en-US" lang="en-US" aria-label="English">EN</a>
+      <a href="?lang=es-ES" lang="es-ES" aria-label="Español">ES</a>
+    </nav>
+  </header>
+  <output id="preview" aria-live="off"></output>
+  <button id="copy" type="button" data-t="copy">Copiar, amiga 💅</button>
+  <p id="status" aria-live="polite"></p>
+  <label for="home" data-t="home">Sou diva de</label>
+  <div class="combo">
+    <input id="home" role="combobox" aria-expanded="false" aria-controls="home-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+    <ul id="home-list" role="listbox" hidden></ul>
+  </div>
+  <label for="here" data-t="here">Tô plena em</label>
+  <div class="combo">
+    <input id="here" role="combobox" aria-expanded="false" aria-controls="here-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" aria-describedby="note">
+    <ul id="here-list" role="listbox" hidden></ul>
+  </div>
+  <p id="note"></p>
+  <p data-t="footer">Isto não é publi. Mas aceito recebidos 💕</p>
+</main>
+<script type="module">
+  import { ZONES, countryOf, text } from './zones.js';
+
+  const $ = id => document.getElementById(id);
+  const [preview, copy, status, note] = ['preview', 'copy', 'status', 'note'].map($);
+
+  // localStorage pode estar bloqueado pelo navegador
+  const load = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+
+  const STRINGS = {
+    'pt-BR': {
+      description: 'A hora do seu país e a de onde você está, prontinhas para copiar, amiga.',
+      tagline: 'Diva não se atrasa, faz entrada ✨',
+      home: 'Sou diva de',
+      here: 'Tô plena em',
+      copy: 'Copiar, amiga 💅',
+      copied: 'Copiado! Arrasou, amiga 💖',
+      copyFailed: 'Ai, amiga, não copiou. Mas já deixei o texto selecionado.',
+      detected: 'Descobri pelo fuso do seu aparelho. Inteligentíssima, eu sei.',
+      notDetected: 'Amiga, cadê você? Não consegui detectar. Escolhe na lista.',
+      none: 'Esse país nunca me mandou recebidos',
+      footer: 'Isto não é publi. Mas aceito recebidos 💕',
+    },
+    'en-US': {
+      description: 'The time back home and the time where you are, ready to copy, bestie.',
+      tagline: 'Divas are never late, they make an entrance ✨',
+      home: 'I’m a diva from',
+      here: 'I’m thriving in',
+      copy: 'Copy, bestie 💅',
+      copied: 'Copied! You ate, bestie 💖',
+      copyFailed: 'Ugh, bestie, it didn’t copy. I selected the text for you.',
+      detected: 'I got it from your device’s time zone. So smart, I know.',
+      notDetected: 'Bestie, where are you? I couldn’t detect it. Choose from the list.',
+      none: 'That country never sent me a PR package',
+      footer: 'This is not an ad. PR packages welcome 💕',
+    },
+    'es-ES': {
+      description: 'La hora de tu país y la de donde estás, listas para copiar, amiga.',
+      tagline: 'Una diva no llega tarde, hace su entrada ✨',
+      home: 'Soy diva de',
+      here: 'Estoy divina en',
+      copy: 'Copiar, amiga 💅',
+      copied: '¡Copiado! Divina, amiga 💖',
+      copyFailed: 'Ay, amiga, no se ha copiado. Pero ya te he seleccionado el texto.',
+      detected: 'Lo sé por la zona horaria de tu dispositivo. Listísima, ya lo sé.',
+      notDetected: 'Amiga, ¿dónde estás? No he podido detectarlo. Elige en la lista.',
+      none: 'Ese país nunca me ha mandado regalitos',
+      footer: 'Esto no es publi. Pero acepto regalitos 💕',
+    },
+  };
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (Object.hasOwn(STRINGS, asked)) save('lang', asked);
+  const lang = [asked, load('lang'), ...navigator.languages.map(l => Object.keys(STRINGS).find(k => k.slice(0, 2) === l.slice(0, 2)))]
+    .find(l => Object.hasOwn(STRINGS, l)) ?? 'en-US';
+  const t = STRINGS[lang];
+  document.documentElement.lang = lang;
+  document.querySelector('meta[name=description]').content = t.description;
+  document.querySelector(`nav [lang=${lang}]`).setAttribute('aria-current', 'true');
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t[el.dataset.t];
+
+  const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  const aliases = { GB: 'inglaterra england', NL: 'holanda holland', US: 'eua usa eeuu' };
+  const names = new Intl.DisplayNames(lang, { type: 'region' });
+  const countries = Object.keys(ZONES)
+    .map(code => ({ code, name: names.of(code), key: plain(`${names.of(code)} ${aliases[code] ?? ''}`) }))
+    .sort((a, b) => a.name.localeCompare(b.name, lang));
+
+  // campo de país com busca
+  const combo = (id, onpick) => {
+    const input = $(id), list = $(`${id}-list`);
+    let code, found = [], active = 0;
+
+    const mark = i => {
+      list.children[active]?.setAttribute('aria-selected', false);
+      active = i;
+      const item = found.length && list.children[i];
+      if (!item) return input.removeAttribute('aria-activedescendant');
+      item.setAttribute('aria-selected', true);
+      item.scrollIntoView({ block: 'nearest' });
+      input.setAttribute('aria-activedescendant', item.id);
+    };
+    const toggle = open => { list.hidden = !open; input.setAttribute('aria-expanded', open); };
+    const open = query => {
+      const q = plain(query);
+      found = countries.filter(c => c.key.includes(q))
+        .sort((a, b) => b.key.startsWith(q) - a.key.startsWith(q));
+      list.replaceChildren(...(found.length ? found : [{ name: t.none }]).map((c, i) => {
+        const li = document.createElement('li');
+        li.id = `${id}-${i}`;
+        li.role = 'option';
+        li.textContent = c.name;
+        if (c.code) li.onclick = () => { pick(c.code); input.blur(); };
+        else li.setAttribute('aria-disabled', true);
+        return li;
+      }));
+      toggle(true);
+      mark(q ? 0 : found.findIndex(c => c.code === code));
+    };
+    const close = () => { toggle(false); input.removeAttribute('aria-activedescendant'); input.value = names.of(code); };
+    const set = c => { code = c; close(); };
+    const pick = c => { set(c); onpick(c); };
+
+    input.onclick = () => { if (list.hidden) { input.select(); open(''); } };
+    input.oninput = () => open(input.value);
+    input.onblur = close;
+    input.onkeydown = e => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) {
+        e.preventDefault();
+        if (list.hidden) open('');
+        else if (found.length) mark((active + step + found.length) % found.length);
+      } else if (!list.hidden && (e.key === 'Enter' || e.key === 'Escape')) {
+        e.preventDefault();
+        if (e.key === 'Escape') close();
+        else if (found[active]) pick(found[active].code);
+        else return;
+        input.select();
+      }
+    };
+    list.onmousedown = e => e.preventDefault(); // mantém o foco no campo até o clique
+    return { set, get code() { return code; } };
+  };
+
+  let manual = false;
+  const home = combo('home', code => { save('home', code); render(); });
+  const here = combo('here', () => { manual = true; note.textContent = ''; render(); });
+
+  if (navigator.userAgent.includes('Windows')) document.documentElement.classList.add('windows');
+
+  const region = new Intl.Locale(navigator.language || 'pt-BR').region;
+  home.set([load('home'), region, 'BR'].find(code => Object.hasOwn(ZONES, code)));
+
+  const render = () => {
+    const now = text(home.code, here.code);
+    if (preview.textContent !== now) preview.textContent = now;
+  };
+  const detect = () => {
+    if (!manual) {
+      const found = countryOf(Intl.DateTimeFormat().resolvedOptions().timeZone);
+      here.set(found ?? home.code);
+      note.textContent = found ? t.detected : t.notDetected;
+    }
+    render();
+  };
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) detect(); });
+
+  let timer;
+  copy.onclick = async () => {
+    render();
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(text(home.code, here.code));
+      status.textContent = t.copied;
+      timer = setTimeout(() => { status.textContent = ''; }, 2000);
+    } catch {
+      getSelection().selectAllChildren(preview);
+      status.textContent = t.copyFailed;
+    }
+  };
+
+  detect();
+  setInterval(render, 1000);
+</script>
+</body>
+</html>
